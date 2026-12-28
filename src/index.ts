@@ -31,21 +31,28 @@ app.get('/health', (_req: Request, res: Response) => {
   });
 });
 
-app.post('/run', requireBotAuth, async (_req: Request, res: Response) => {
+app.post('/run', requireBotAuth, (_req: Request, res: Response) => {
   if (isRunning) {
     res.status(409).json({ error: 'Pipeline is already running' });
     return;
   }
   isRunning = true;
-  try {
-    const result = await runJdPipeline();
-    res.json({ ok: true, result });
-  } catch (err) {
-    console.error('[API /run] Error:', err);
-    res.status(500).json({ ok: false, error: (err as Error).message });
-  } finally {
-    isRunning = false;
-  }
+  res.status(202).json({
+    ok: true,
+    status: 'accepted',
+    message: 'JD Finder pipeline started in background.',
+  });
+
+  void runJdPipeline()
+    .then((result) => {
+      console.log('[API /run] Completed:', JSON.stringify(result));
+    })
+    .catch((err) => {
+      console.error('[API /run] Background error:', err);
+    })
+    .finally(() => {
+      isRunning = false;
+    });
 });
 
 /**
